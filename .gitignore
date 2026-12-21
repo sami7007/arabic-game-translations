@@ -1,0 +1,9 @@
+# ملفات البرامج تُرفع إلى GitHub Releases، لا إلى المستودع
+*.exe
+*.zip
+*.7z
+*.rar
+
+.DS_Store
+Thumbs.db
+.vercel

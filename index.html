@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script>
+/* ==========================================================
+   الإعدادات — عدّل هذا الجزء فقط
+   ========================================================== */
+
+// اسم حسابك على GitHub واسم المستودع الذي فيه الـ Releases
+const GITHUB_USER = "sami7007";
+const GITHUB_REPO = "arabic-game-translations";
+
+// البرامج — كل برنامج سطر واحد، وبعد كل سطر فاصلة.
+//   name    : اسم البرنامج كما يظهر للزائر
+//   desc    : وصف قصير
+//   file    : اسم ملف exe كما رُفع في الـ Release حرفاً بحرف
+//             (حروف إنجليزية بلا مسافات، والأحرف الكبيرة والصغيرة تفرق)
+//   version : رقم الإصدار الظاهر على البطاقة
+const PROGRAMS = [
+  { name: "اسم البرنامج الأول",  desc: "وصف قصير للبرنامج الأول.",  file: "Program1-Arabic.exe", version: "1.0.0" },
+  { name: "اسم البرنامج الثاني", desc: "وصف قصير للبرنامج الثاني.", file: "Program2-Arabic.exe", version: "1.0.0" },
+];
+</script>
+
+<title>تعريب الألعاب — تحميل البرامج</title>
+<meta name="description" content="برامج مجانية تترجم الألعاب إلى العربية.">
+
+<style>
+  :root {
+    --bg: #0e1014;
+    --surface: #161920;
+    --surface-2: #1d212a;
+    --border: #272c37;
+    --border-hover: #3a4150;
+    --text: #e9ecf1;
+    --muted: #9aa3b2;
+    --faint: #6f7888;
+    --accent: #3ddc97;
+    --accent-ink: #052a1a;
+    --warn: #f2b84b;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html { color-scheme: dark; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(900px 380px at 50% -120px, rgba(61, 220, 151, .09), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { width: 100%; max-width: 1000px; margin-inline: auto; padding-inline: 20px; }
+
+  /* ---- الرأس ---- */
+  header { padding: 64px 0 32px; }
+  h1 { font-size: clamp(1.75rem, 4.5vw, 2.5rem); font-weight: 800; line-height: 1.3; }
+  header p { margin-top: 10px; max-width: 60ch; color: var(--muted); font-size: 1.05rem; }
+
+  main { flex: 1; padding-bottom: 56px; }
+
+  /* ---- تنبيه SmartScreen ---- */
+  .notice {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 36px;
+    padding: 16px 18px;
+    background: rgba(242, 184, 75, .07);
+    border: 1px solid rgba(242, 184, 75, .25);
+    border-radius: var(--radius);
+  }
+  .notice > svg { flex: none; margin-top: 4px; color: var(--warn); }
+  .notice h2 { font-size: 1rem; font-weight: 700; color: var(--warn); }
+  .notice p, .notice li { font-size: .95rem; color: #d6dae2; }
+  .notice ol { margin: 6px 0; padding-inline-start: 1.3em; }
+  .notice .small { color: var(--muted); font-size: .88rem; }
+
+  .key {
+    display: inline-block;
+    direction: ltr;
+    unicode-bidi: isolate;
+    padding: 0 7px;
+    font-size: .86em;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+  }
+
+  /* ---- البطاقات ---- */
+  .section-title { margin-bottom: 14px; font-size: 1.1rem; font-weight: 700; color: var(--muted); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .card h3 { font-size: 1.15rem; font-weight: 700; line-height: 1.45; }
+  .card p { flex: 1; color: var(--muted); font-size: .95rem; }
+
+  .ver {
+    flex: none;
+    padding: 1px 10px;
+    font-size: .78rem;
+    white-space: nowrap;
+    color: var(--accent);
+    background: rgba(61, 220, 151, .1);
+    border: 1px solid rgba(61, 220, 151, .25);
+    border-radius: 999px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 11px 16px;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-radius: 10px;
+    transition: filter .15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .file {
+    direction: ltr;
+    text-align: center;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .75rem;
+    color: var(--faint);
+    word-break: break-all;
+  }
+
+  .empty { color: var(--muted); }
+
+  /* ---- التذييل ---- */
+  footer { padding: 20px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: .88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  footer a { color: var(--text); }
+
+  @media (max-width: 560px) {
+    header { padding: 40px 0 24px; }
+    .card { padding: 16px; }
+    .notice { padding: 14px; gap: 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- العنوان والوصف -->
+<header>
+  <div class="wrap">
+    <h1>تعريب الألعاب</h1>
+    <p>برامج مجانية تترجم ألعابك المفضّلة إلى العربية. حمّل البرنامج وشغّله وارجع للعب.</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <section class="notice" aria-labelledby="notice-title">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>
+      <div>
+        <h2 id="notice-title">ظهرت لك رسالة <span class="key">Windows protected your PC</span>؟</h2>
+        <p>هذا تنبيه Windows SmartScreen، ويظهر مع البرامج الجديدة غير الموقّعة رقمياً. لتشغيل البرنامج:</p>
+        <ol>
+          <li>اضغط <span class="key">More info</span> (مزيد من المعلومات).</li>
+          <li>ثم اضغط الزر الذي يظهر في الأسفل: <span class="key">Run anyway</span> (تشغيل على أي حال).</li>
+        </ol>
+        <p class="small">وإن نبّهك المتصفّح أثناء التحميل أن الملف غير شائع، اختر <span class="key">Keep</span> (الاحتفاظ).</p>
+      </div>
+    </section>
+
+    <h2 class="section-title">البرامج</h2>
+    <div id="programs" class="grid"></div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a id="all-releases" href="#">كل الإصدارات السابقة على GitHub</a>
+    <span>© <span id="year"></span></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const releases = `https://github.com/${GITHUB_USER}/${GITHUB_REPO}/releases`;
+  const grid = document.getElementById("programs");
+  const icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  for (const p of PROGRAMS) {
+    const card = el("article", "card");
+
+    const head = el("div", "card-head");
+    head.append(el("h3", "", p.name));
+    if (p.version) {
+      const ver = el("span", "ver", "الإصدار ");
+      ver.append(el("bdi", "", p.version));
+      head.append(ver);
+    }
+
+    const btn = el("a", "btn");
+    btn.href = `${releases}/latest/download/${encodeURIComponent(p.file)}`;
+    btn.setAttribute("aria-label", `تحميل ${p.name}`);
+    btn.innerHTML = icon + "<span>تحميل</span>";
+
+    card.append(head, el("p", "", p.desc || ""), btn, el("div", "file", p.file));
+    grid.append(card);
+  }
+
+  if (!PROGRAMS.length) grid.append(el("p", "empty", "لا توجد برامج متاحة حالياً."));
+
+  document.getElementById("all-releases").href = releases;
+  document.getElementById("year").textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>
