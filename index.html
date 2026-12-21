@@ -13,20 +13,45 @@
 const GITHUB_USER = "sami7007";
 const GITHUB_REPO = "arabic-game-translations";
 
-// البرامج — كل برنامج سطر واحد، وبعد كل سطر فاصلة.
-//   name    : اسم البرنامج كما يظهر للزائر
-//   desc    : وصف قصير
-//   file    : اسم ملف exe كما رُفع في الـ Release حرفاً بحرف
-//             (حروف إنجليزية بلا مسافات، والأحرف الكبيرة والصغيرة تفرق)
-//   version : رقم الإصدار الظاهر على البطاقة
+// البرامج — كل برنامج بين { }، وبعد كل برنامج فاصلة.
+// الحقول الأربعة الأولى أساسية:
+//   name      : اسم البرنامج كما يظهر للزائر
+//   desc      : وصف قصير
+//   file      : اسم ملف exe كما رُفع في الـ Release حرفاً بحرف
+//               (حروف إنجليزية بلا مسافات، والأحرف الكبيرة والصغيرة تفرق)
+//   version   : رقم الإصدار الظاهر على البطاقة
+// والباقي اختياري، احذفه إن لم تحتجه:
+//   platform  : المنصّة، مثل "Steam – PC"
+//   install   : خطوات التركيب (قائمة)
+//   uninstall : خطوات الإلغاء (قائمة)
+//   note      : تنبيه يظهر بلون مميّز
 const PROGRAMS = [
-  { name: "اسم البرنامج الأول",  desc: "وصف قصير للبرنامج الأول.",  file: "Program1-Arabic.exe", version: "1.0.0" },
-  { name: "اسم البرنامج الثاني", desc: "وصف قصير للبرنامج الثاني.", file: "Program2-Arabic.exe", version: "1.0.0" },
+  {
+    name: "تعريب Chivalry 2",
+    desc: "تعريب «سطر» SATR: ترجمة مباشرة داخل اللعبة للقوائم والأسلحة والمهارات وأهداف المعارك، مع دعم الكتابة العربية المتصلة. يُفعَّل ويُلغى بضغطة زر، ولا يحتاج لانشر المودات.",
+    file: "Satr-Language.exe",
+    version: "1.3",
+    platform: "Steam – PC",
+    install: [
+      "ثبّت اللعبة وشغّلها مرة واحدة.",
+      "أغلق اللعبة بالكامل.",
+      "افتح ملف Satr-Language.exe.",
+      "اضغط «تفعيل العربية» ووافق على التأكيد.",
+      "أغلق أداة التعريب.",
+      "شغّل اللعبة من Steam واستمتع بالعربية.",
+    ],
+    uninstall: [
+      "أغلق اللعبة.",
+      "افتح ملف التعريب.",
+      "اضغط «إيقاف التعريب واستعادة الإعدادات».",
+    ],
+    note: "التعريب غير رسمي، واختُبر في التدريب المحلي فقط، ولا يوجد ضمان بعدم الحظر على السيرفرات الرسمية.",
+  },
 ];
 </script>
 
-<title>تعريب الألعاب — تحميل البرامج</title>
-<meta name="description" content="برامج مجانية تترجم الألعاب إلى العربية.">
+<title>ترجمات سامي</title>
+<meta name="description" content="ترجمات سامي: برامج مجانية تترجم الألعاب إلى العربية.">
 
 <style>
   :root {
@@ -102,7 +127,7 @@ const PROGRAMS = [
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 16px;
   }
 
@@ -120,7 +145,43 @@ const PROGRAMS = [
 
   .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .card h3 { font-size: 1.15rem; font-weight: 700; line-height: 1.45; }
-  .card p { flex: 1; color: var(--muted); font-size: .95rem; }
+  .card .desc { flex: 1; color: var(--muted); font-size: .95rem; }
+
+  .chip {
+    align-self: flex-start;
+    padding: 0 8px;
+    direction: ltr;
+    font-size: .75rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .howto { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .howto summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .howto summary::-webkit-details-marker { display: none; }
+  .howto summary::after { content: "+"; color: var(--muted); font-weight: 400; }
+  .howto[open] summary::after { content: "−"; }
+  .howto .body { padding: 0 12px 10px; }
+  .howto h4 { margin-top: 4px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .howto ol { padding-inline-start: 1.2em; font-size: .88rem; color: #d6dae2; }
+
+  .card-note {
+    padding: 6px 10px;
+    font-size: .82rem;
+    color: var(--warn);
+    background: rgba(242, 184, 75, .07);
+    border-radius: 8px;
+  }
 
   .ver {
     flex: none;
@@ -182,7 +243,7 @@ const PROGRAMS = [
 <!-- العنوان والوصف -->
 <header>
   <div class="wrap">
-    <h1>تعريب الألعاب</h1>
+    <h1>ترجمات سامي</h1>
     <p>برامج مجانية تترجم ألعابك المفضّلة إلى العربية. حمّل البرنامج وشغّله وارجع للعب.</p>
   </div>
 </header>
@@ -229,6 +290,12 @@ const PROGRAMS = [
     return e;
   }
 
+  function list(items) {
+    const ol = el("ol");
+    for (const item of items) ol.append(el("li", "", item));
+    return ol;
+  }
+
   for (const p of PROGRAMS) {
     const card = el("article", "card");
 
@@ -245,7 +312,25 @@ const PROGRAMS = [
     btn.setAttribute("aria-label", `تحميل ${p.name}`);
     btn.innerHTML = icon + "<span>تحميل</span>";
 
-    card.append(head, el("p", "", p.desc || ""), btn, el("div", "file", p.file));
+    card.append(head);
+    if (p.platform) card.append(el("span", "chip", p.platform));
+    card.append(el("p", "desc", p.desc || ""));
+
+    const hasInstall = p.install && p.install.length;
+    const hasUninstall = p.uninstall && p.uninstall.length;
+    if (hasInstall || hasUninstall) {
+      const howto = el("details", "howto");
+      const body = el("div", "body");
+      howto.append(el("summary", "", hasInstall && hasUninstall ? "طريقة التركيب والإلغاء" : hasInstall ? "طريقة التركيب" : "طريقة الإلغاء"));
+      if (hasInstall)   body.append(el("h4", "", "التركيب"), list(p.install));
+      if (hasUninstall) body.append(el("h4", "", "الإلغاء"), list(p.uninstall));
+      howto.append(body);
+      card.append(howto);
+    }
+
+    if (p.note) card.append(el("div", "card-note", p.note));
+
+    card.append(btn, el("div", "file", p.file));
     grid.append(card);
   }
 
