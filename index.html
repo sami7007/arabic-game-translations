@@ -211,9 +211,11 @@ const PROGRAMS = [
   .btn:hover { filter: brightness(1.08); }
   .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+  .card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; }
+  .count { font-size: .85rem; color: var(--muted); }
+
   .file {
     direction: ltr;
-    text-align: center;
     font-family: ui-monospace, Consolas, monospace;
     font-size: .75rem;
     color: var(--faint);
@@ -296,6 +298,39 @@ const PROGRAMS = [
     return ol;
   }
 
+  // صيغة العدد بالعربية: تحميل واحد، تحميلان، 4 تحميلات، 15 تحميلاً، 100 تحميل
+  function countText(n) {
+    const num = n.toLocaleString("en-US");
+    switch (new Intl.PluralRules("ar").select(n)) {
+      case "one":  return "تحميل واحد";
+      case "two":  return "تحميلان";
+      case "few":  return `${num} تحميلات`;
+      case "many": return `${num} تحميلاً`;
+      default:     return `${num} تحميل`;
+    }
+  }
+
+  // عدد التحميلات من GitHub: مجموع الملف في كل الإصدارات.
+  // إن تعذّر جلبه يبقى العدّاد مخفياً ويعمل الموقع كالمعتاد.
+  async function showCounts() {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/releases?per_page=100`);
+      if (!res.ok) return;
+      const totals = new Map();
+      for (const release of await res.json())
+        for (const asset of release.assets)
+          totals.set(asset.name, (totals.get(asset.name) || 0) + asset.download_count);
+      for (const { file, node } of counters) {
+        const n = totals.get(file);
+        if (!n) continue;
+        node.textContent = countText(n);
+        node.hidden = false;
+      }
+    } catch { /* لا اتصال بـ GitHub: لا نعرض شيئاً */ }
+  }
+
+  const counters = [];
+
   for (const p of PROGRAMS) {
     const card = el("article", "card");
 
@@ -330,11 +365,19 @@ const PROGRAMS = [
 
     if (p.note) card.append(el("div", "card-note", p.note));
 
-    card.append(btn, el("div", "file", p.file));
+    const count = el("span", "count");
+    count.hidden = true;
+    counters.push({ file: p.file, node: count });
+
+    const foot = el("div", "card-foot");
+    foot.append(count, el("span", "file", p.file));
+    card.append(btn, foot);
     grid.append(card);
   }
 
   if (!PROGRAMS.length) grid.append(el("p", "empty", "لا توجد برامج متاحة حالياً."));
+
+  showCounts();
 
   document.getElementById("all-releases").href = releases;
   document.getElementById("year").textContent = new Date().getFullYear();
