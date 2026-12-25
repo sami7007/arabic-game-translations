@@ -25,6 +25,8 @@ const GITHUB_REPO = "arabic-game-translations";
 //   install   : خطوات التركيب (قائمة)
 //   uninstall : خطوات الإلغاء (قائمة)
 //   note      : تنبيه يظهر بلون مميّز
+//   locked    : true = التحميل برقم سري. لا تكتب الرقم هنا أبداً، فهذا الملف يراه الجميع.
+//               اقفل الملف أولاً من صفحة القفل: أضف ‎#lock‎ إلى آخر رابط الموقع
 const PROGRAMS = [
   {
     name: "تعريب Chivalry 2",
@@ -46,6 +48,12 @@ const PROGRAMS = [
       "اضغط «إيقاف التعريب واستعادة الإعدادات».",
     ],
     note: "التعريب غير رسمي، واختُبر في التدريب المحلي فقط، ولا يوجد ضمان بعدم الحظر على السيرفرات الرسمية.",
+  },
+  {
+    name: "تعريب لعبة POLZN",
+    desc: "تعريب لعبة POLZN إلى العربية. التحميل خاص ويحتاج رقماً سرياً.",
+    file: "Polzn-Arabic.exe",
+    locked: true,
   },
 ];
 </script>
@@ -211,6 +219,30 @@ const PROGRAMS = [
   .btn:hover { filter: brightness(1.08); }
   .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+  button.btn { width: 100%; border: 0; font-family: inherit; font-size: 1rem; line-height: inherit; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  .field {
+    width: 100%;
+    padding: 10px 12px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border-hover);
+    border-radius: 10px;
+  }
+  .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .msg { min-height: 1.7em; font-size: .88rem; text-align: center; color: var(--muted); }
+  .msg.bad { color: #ff8f8f; }
+  .msg.good { color: var(--accent); }
+
+  .pin { display: grid; gap: 8px; }
+
+  .lock-box { display: grid; gap: 14px; max-width: 520px; }
+  .lock-box:hover { transform: none; }
+  .lock-box label { display: grid; gap: 4px; font-size: .92rem; color: var(--muted); }
+  .lock-box a { color: var(--accent); }
+
   .card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; }
   .count { font-size: .85rem; color: var(--muted); }
 
@@ -251,7 +283,7 @@ const PROGRAMS = [
 </header>
 
 <main>
-  <div class="wrap">
+  <div class="wrap" id="home">
 
     <section class="notice" aria-labelledby="notice-title">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>
@@ -269,6 +301,20 @@ const PROGRAMS = [
     <h2 class="section-title">البرامج</h2>
     <div id="programs" class="grid"></div>
 
+  </div>
+
+  <!-- صفحة القفل: تظهر فقط عند إضافة ‎#lock‎ إلى رابط الموقع -->
+  <div class="wrap" id="lock" hidden>
+    <h2 class="section-title">قفل ملف برقم سري</h2>
+    <form class="card lock-box" id="lock-form">
+      <p class="desc">القفل يتم داخل متصفّحك، ولا يُرسل الملف ولا الرقم إلى أي مكان.</p>
+      <label>البرنامج <select class="field" name="program" required></select></label>
+      <label>الملف الأصلي <input class="field" name="file" type="file" required></label>
+      <label>الرقم السري (8 خانات أو أكثر) <input class="field" name="pin" type="text" autocomplete="off" required></label>
+      <button class="btn">اقفل الملف</button>
+      <div class="msg" role="status"></div>
+      <a id="upload-link" href="#" target="_blank" rel="noopener" hidden>افتح صفحة الرفع في GitHub</a>
+    </form>
   </div>
 </main>
 
@@ -329,6 +375,136 @@ const PROGRAMS = [
     } catch { /* لا اتصال بـ GitHub: لا نعرض شيئاً */ }
   }
 
+  // ---------- الملفات المحمية برقم سري ----------
+  // تشفير AES-256-GCM، والمفتاح مشتقّ من الرقم بـ PBKDF2.
+  // تركيب الملف المقفل: علامة (5 بايت) + salt (16) + iv (12) + المحتوى المشفّر
+  const MAGIC = new TextEncoder().encode("SLCK1");
+  const lockedName = (file) => file + ".locked";
+
+  // يقبل الأرقام العربية ٠-٩ والفارسية ۰-۹ كأنها إنجليزية
+  const cleanPin = (pin) => pin.trim()
+    .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660)
+    .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6F0);
+
+  async function deriveKey(pin, salt) {
+    const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(cleanPin(pin)), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 },
+      raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+
+  async function lockData(data, pin) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await deriveKey(pin, salt), data);
+    return new Blob([MAGIC, salt, iv, body]);
+  }
+
+  // يرجع null إذا كان الرقم خاطئاً
+  async function unlockData(data, pin) {
+    const bytes = new Uint8Array(data);
+    if (!MAGIC.every((b, i) => bytes[i] === b)) throw new Error("not a locked file");
+    const key = await deriveKey(pin, bytes.subarray(5, 21));
+    try {
+      return await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(21, 33) }, key, bytes.subarray(33));
+    } catch { return null; }
+  }
+
+  function saveFile(blob, name) {
+    const a = el("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  function say(node, text, kind) {
+    node.className = "msg" + (kind ? " " + kind : "");
+    node.textContent = text;
+  }
+
+  // خانة الرقم السري وزر التحميل داخل البطاقة
+  function pinForm(p) {
+    const form = el("form", "pin");
+    const input = el("input", "field");
+    input.type = "password";
+    input.required = true;
+    input.autocomplete = "off";
+    input.placeholder = "الرقم السري";
+    input.setAttribute("aria-label", `الرقم السري لتحميل ${p.name}`);
+    const btn = el("button", "btn");
+    btn.innerHTML = icon + "<span>تحميل</span>";
+    const msg = el("div", "msg");
+    msg.setAttribute("role", "status");
+    form.append(input, btn, msg);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      say(msg, "جارٍ التحقّق…");
+      try {
+        const res = await fetch(encodeURIComponent(lockedName(p.file)), { cache: "no-cache" });
+        if (!res.ok) return say(msg, "الملف غير متاح حالياً.", "bad");
+        const data = await unlockData(await res.arrayBuffer(), input.value);
+        if (!data) return say(msg, "الرقم السري غير صحيح.", "bad");
+        saveFile(new Blob([data], { type: "application/octet-stream" }), p.file);
+        input.value = "";
+        say(msg, "الرقم صحيح، بدأ التحميل.", "good");
+      } catch {
+        say(msg, "تعذّر تحميل الملف. حدّث الصفحة وجرّب مرة ثانية.", "bad");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  // صفحة القفل (‎#lock‎): تحوّل الملف الأصلي إلى ملف مقفل جاهز للرفع
+  function setupLockPage() {
+    const form = document.getElementById("lock-form");
+    const msg = form.querySelector(".msg");
+    const link = document.getElementById("upload-link");
+    link.href = `https://github.com/${GITHUB_USER}/${GITHUB_REPO}/upload/main`;
+    for (const p of PROGRAMS) if (p.locked) form.program.append(new Option(p.name, p.file));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      link.hidden = true;
+      const file = form.file.files[0];
+      const target = form.program.value;
+      const ext = target.slice(target.lastIndexOf(".")).toLowerCase();
+      if (!file.name.toLowerCase().endsWith(ext)) return say(msg, `اختر ملفاً ينتهي بـ ${ext}`, "bad");
+      if (cleanPin(form.pin.value).length < 8) return say(msg, "الرقم السري قصير، اكتب 8 خانات أو أكثر.", "bad");
+
+      const btn = form.querySelector("button");
+      btn.disabled = true;
+      say(msg, "جارٍ القفل…");
+      try {
+        const blob = await lockData(await file.arrayBuffer(), form.pin.value);
+        saveFile(blob, lockedName(target));
+        if (blob.size > 25 * 1024 * 1024) {
+          say(msg, "تم القفل، لكن الملف أكبر من 25MB وصفحة الرفع في GitHub لا تقبله.", "bad");
+        } else {
+          say(msg, `تم. ارفع ${lockedName(target)} فقط، ولا ترفع الملف الأصلي.`, "good");
+          link.hidden = false;
+        }
+      } catch {
+        say(msg, "تعذّر قفل الملف.", "bad");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const show = () => {
+      const on = location.hash === "#lock";
+      document.getElementById("lock").hidden = !on;
+      document.getElementById("home").hidden = on;
+    };
+    addEventListener("hashchange", show);
+    show();
+  }
+
   const counters = [];
 
   for (const p of PROGRAMS) {
@@ -341,11 +517,6 @@ const PROGRAMS = [
       ver.append(el("bdi", "", p.version));
       head.append(ver);
     }
-
-    const btn = el("a", "btn");
-    btn.href = `${releases}/latest/download/${encodeURIComponent(p.file)}`;
-    btn.setAttribute("aria-label", `تحميل ${p.name}`);
-    btn.innerHTML = icon + "<span>تحميل</span>";
 
     card.append(head);
     if (p.platform) card.append(el("span", "chip", p.platform));
@@ -365,19 +536,30 @@ const PROGRAMS = [
 
     if (p.note) card.append(el("div", "card-note", p.note));
 
-    const count = el("span", "count");
-    count.hidden = true;
-    counters.push({ file: p.file, node: count });
-
     const foot = el("div", "card-foot");
-    foot.append(count, el("span", "file", p.file));
-    card.append(btn, foot);
+    if (p.locked) {
+      card.append(pinForm(p));
+    } else {
+      const btn = el("a", "btn");
+      btn.href = `${releases}/latest/download/${encodeURIComponent(p.file)}`;
+      btn.setAttribute("aria-label", `تحميل ${p.name}`);
+      btn.innerHTML = icon + "<span>تحميل</span>";
+      card.append(btn);
+
+      const count = el("span", "count");
+      count.hidden = true;
+      counters.push({ file: p.file, node: count });
+      foot.append(count);
+    }
+    foot.append(el("span", "file", p.file));
+    card.append(foot);
     grid.append(card);
   }
 
   if (!PROGRAMS.length) grid.append(el("p", "empty", "لا توجد برامج متاحة حالياً."));
 
   showCounts();
+  setupLockPage();
 
   document.getElementById("all-releases").href = releases;
   document.getElementById("year").textContent = new Date().getFullYear();
