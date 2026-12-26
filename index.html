@@ -240,8 +240,6 @@ const PROGRAMS = [
   .msg.bad { color: #ff8f8f; }
   .msg:empty { display: none; }
 
-  .log-note { font-size: .82rem; color: var(--muted); }
-
   .card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; }
   .count { font-size: .85rem; color: var(--muted); }
 
@@ -306,6 +304,7 @@ const PROGRAMS = [
 <footer>
   <div class="wrap">
     <span>ترجمات سامي</span>
+    <span id="log-note" hidden>عند التحميل يُسجَّل الاسم والوقت والمدينة التقريبية (عبر GeoJS)</span>
     <span>© <span id="year"></span></span>
   </div>
 </footer>
@@ -479,7 +478,6 @@ const PROGRAMS = [
     const foot = el("div", "card-foot");
     foot.append(count);
     if (!p.pinHash) foot.append(el("span", "file", p.file));
-    if (LOG_URL) card.append(el("div", "log-note", "عند التحميل يُسجَّل لدى سامي اسمك والوقت واسم الملف ومدينتك التقريبية، وتُعرف المدينة من عنوان الإنترنت عبر خدمة GeoJS."));
     card.append(download, foot);
     grid.append(card);
   }
@@ -488,6 +486,7 @@ const PROGRAMS = [
 
   showCounts();
 
+  document.getElementById("log-note").hidden = !LOG_URL;
   document.getElementById("year").textContent = new Date().getFullYear();
 })();
 </script>
