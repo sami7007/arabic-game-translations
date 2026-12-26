@@ -240,7 +240,6 @@ printf '%s' 'الرقم-السري' | shasum -a 256
 3. **Deploy ← New deployment ← Web app**. اختر **Execute as: Me** و**Who has access: Anyone**، ثم **Deploy** ووافق على الأذونات.
 4. انسخ الرابط الذي ينتهي بـ `/exec` وضعه في `LOG_URL` أعلى `index.html`.
 
-- يظهر في أسفل الصفحة سطر قصير عن التسجيل ما دام `LOG_URL` مضبوطاً. أبقه، فمن حقّ الزائر أن يعرف.
 - لا تشارك الجدول مع أحد، واحذف القديم منه حين لا تحتاجه.
 - بعد أي تعديل على السكربت: **Deploy ← Manage deployments ← ✏️ ← New version ← Deploy**، فيبقى الرابط نفسه.
 - لإيقاف التسجيل اجعل `LOG_URL` فارغاً `""`.

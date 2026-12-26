@@ -304,7 +304,6 @@ const PROGRAMS = [
 <footer>
   <div class="wrap">
     <span>ترجمات سامي</span>
-    <span id="log-note" hidden>عند التحميل يُسجَّل الاسم والوقت والمدينة التقريبية (عبر GeoJS)</span>
     <span>© <span id="year"></span></span>
   </div>
 </footer>
@@ -486,7 +485,6 @@ const PROGRAMS = [
 
   showCounts();
 
-  document.getElementById("log-note").hidden = !LOG_URL;
   document.getElementById("year").textContent = new Date().getFullYear();
 })();
 </script>
