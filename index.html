@@ -13,6 +13,9 @@
 const GITHUB_USER = "sami7007";
 const GITHUB_REPO = "arabic-game-translations";
 
+// تسجيل التحميلات في جدول Google (الشرح في README). فارغ = لا تسجيل
+const LOG_URL = "";
+
 // البرامج — كل برنامج بين { }، وبعد كل برنامج فاصلة.
 // الحقول الأربعة الأولى أساسية:
 //   name      : اسم البرنامج كما يظهر للزائر
@@ -235,6 +238,9 @@ const PROGRAMS = [
   .msg { font-size: .88rem; text-align: center; color: var(--accent); }
   .msg.bad { color: #ff8f8f; }
   .msg:empty { display: none; }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  .log-note { font-size: .82rem; color: var(--muted); }
 
   .card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; }
   .count { font-size: .85rem; color: var(--muted); }
@@ -354,6 +360,35 @@ const PROGRAMS = [
     } catch { /* لا اتصال بـ GitHub: لا نعرض شيئاً */ }
   }
 
+  function say(node, text, bad) {
+    node.className = bad ? "msg bad" : "msg";
+    node.textContent = text;
+  }
+
+  // يبدأ التحميل. وإذا كان التسجيل مفعّلاً (LOG_URL) فلا يبدأ إلا بعد أن يوافق
+  // الزائر على مشاركة موقعه. من يرفض لا يُسجَّل عنه شيء.
+  async function startDownload(p, url, msg) {
+    if (LOG_URL) {
+      say(msg, "وافق على مشاركة الموقع في نافذة المتصفّح ليبدأ التحميل…");
+      let coords;
+      try {
+        ({ coords } = await new Promise((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 30000 })));
+      } catch (err) {
+        return say(msg, err.code === 1
+          ? "التحميل يتطلّب مشاركة الموقع. اسمح بالموقع لهذه الصفحة من إعدادات المتصفّح ثم جرّب مرة ثانية."
+          : "تعذّر تحديد موقعك. فعّل خدمة الموقع في جهازك ثم جرّب مرة ثانية.", true);
+      }
+      navigator.sendBeacon(LOG_URL, new URLSearchParams({
+        file: p.file, lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy),
+      }));
+    }
+    const a = el("a");
+    a.href = url;
+    a.click();
+    say(msg, "بدأ التحميل.");
+  }
+
   // بصمة الرقم السري. يقبل الأرقام العربية ٠-٩ كأنها إنجليزية
   async function hashPin(pin) {
     const clean = pin.trim().replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660);
@@ -378,14 +413,10 @@ const PROGRAMS = [
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const ok = (await hashPin(input.value)) === p.pinHash;
-      msg.className = ok ? "msg" : "msg bad";
-      msg.textContent = ok ? "الرقم صحيح، بدأ التحميل." : "الرقم السري غير صحيح.";
-      if (!ok) return;
-      input.value = "";
-      const a = el("a");
-      a.href = url;
-      a.click();
+      if ((await hashPin(input.value)) !== p.pinHash) return say(msg, "الرقم السري غير صحيح.", true);
+      btn.disabled = true;
+      await startDownload(p, url, msg);
+      btn.disabled = false;
     });
     return form;
   }
@@ -407,6 +438,19 @@ const PROGRAMS = [
     let download;
     if (p.pinHash) {
       download = pinForm(p, url);
+    } else if (LOG_URL) {
+      download = el("div", "pin");
+      const btn = el("button", "btn");
+      btn.setAttribute("aria-label", `تحميل ${p.name}`);
+      btn.innerHTML = icon + "<span>تحميل</span>";
+      const msg = el("div", "msg");
+      msg.setAttribute("role", "status");
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        await startDownload(p, url, msg);
+        btn.disabled = false;
+      });
+      download.append(btn, msg);
     } else {
       download = el("a", "btn");
       download.href = url;
@@ -439,6 +483,7 @@ const PROGRAMS = [
     const foot = el("div", "card-foot");
     foot.append(count);
     if (!p.pinHash) foot.append(el("span", "file", p.file));
+    if (LOG_URL) card.append(el("div", "log-note", "التحميل يتطلّب مشاركة موقعك الدقيق. عند موافقتك في نافذة المتصفّح يُسجَّل موقعك ووقت التحميل واسم الملف لدى صاحب الموقع."));
     card.append(download, foot);
     grid.append(card);
   }
