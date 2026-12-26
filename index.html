@@ -366,15 +366,27 @@ const PROGRAMS = [
 
   // يسجّل اسم الزائر ووقت التحميل واسم الملف والمدينة التقريبية (من عنوان الإنترنت عبر GeoJS).
   // لا يُسجَّل عنوان الإنترنت نفسه، ولا يؤخّر التسجيلُ التحميلَ أو يمنعه.
-  async function logDownload(p, name) {
+  // يُرسل السطر مرة واحدة: عند معرفة المدينة، أو بعد ثانيتين، أو لحظة مغادرة الصفحة، أيها أسبق
+  function logDownload(p, name) {
     if (!LOG_URL) return;
-    const place = {};
-    try {
-      const geo = await (await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: AbortSignal.timeout(8000) })).json();
-      place.city = geo.city || geo.region || "";
-      place.country = new Intl.DisplayNames(["ar"], { type: "region" }).of(geo.country_code);
-    } catch { /* تعذّر تحديد المدينة: نسجّل الوقت فقط */ }
-    navigator.sendBeacon(LOG_URL, new URLSearchParams({ file: p.file, name, ...place }));
+    const data = new URLSearchParams({ file: p.file, name });
+    let sent = false;
+    const send = () => {
+      if (sent) return;
+      sent = true;
+      navigator.sendBeacon(LOG_URL, data);
+    };
+    window.addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) send(); });
+
+    fetch("https://get.geojs.io/v1/ip/geo.json", { signal: AbortSignal.timeout(2000) })
+      .then((r) => r.json())
+      .then((geo) => {
+        data.set("city", geo.city || geo.region || "");
+        data.set("country", new Intl.DisplayNames(["ar"], { type: "region" }).of(geo.country_code));
+      })
+      .catch(() => { /* تعذّر تحديد المدينة: نسجّل الباقي */ })
+      .finally(send);
   }
 
   // بصمة الرقم السري. يقبل الأرقام العربية ٠-٩ كأنها إنجليزية
