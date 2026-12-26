@@ -225,6 +225,7 @@ const PROGRAMS = [
   button.btn { width: 100%; margin: 0; border: 0; font-family: inherit; font-size: 1rem; line-height: inherit; cursor: pointer; }
 
   .pin { display: grid; gap: 8px; }
+  .pin label { display: grid; gap: 6px; font-size: .92rem; }
   .pin input {
     width: 100%;
     padding: 10px 12px;
@@ -238,7 +239,6 @@ const PROGRAMS = [
   .msg { font-size: .88rem; text-align: center; color: var(--accent); }
   .msg.bad { color: #ff8f8f; }
   .msg:empty { display: none; }
-  .btn:disabled { opacity: .55; cursor: default; }
 
   .log-note { font-size: .82rem; color: var(--muted); }
 
@@ -365,39 +365,17 @@ const PROGRAMS = [
     node.textContent = text;
   }
 
-  // قد يوافق الزائر في المتصفّح ويمنع نظامُ جهازه الموقع، فنوضّح له أيّهما السبب
-  async function locationHelp(err) {
-    let state = "";
-    try { state = (await navigator.permissions.query({ name: "geolocation" })).state; } catch { /* متصفّح قديم */ }
-    if (err.code === 1 && state !== "granted")
-      return "التحميل يتطلّب مشاركة الموقع. اسمح بالموقع لهذه الصفحة من إعدادات المتصفّح ثم جرّب مرة ثانية.";
-    const ua = navigator.userAgent;
-    const where = /Windows/.test(ua) ? "الإعدادات ← الخصوصية والأمان ← الموقع"
-      : /Macintosh/.test(ua) ? "إعدادات النظام ← الخصوصية والأمان ← خدمات الموقع"
-      : "إعدادات جهازك ← الموقع";
-    return `موافقتك وصلت، لكن جهازك لا يعطي المتصفّح موقعك. فعّل الموقع للمتصفّح من: ${where}، ثم أعد تشغيل المتصفّح وجرّب مرة ثانية.`;
-  }
-
-  // يبدأ التحميل. وإذا كان التسجيل مفعّلاً (LOG_URL) فلا يبدأ إلا بعد أن يوافق
-  // الزائر على مشاركة موقعه. من يرفض لا يُسجَّل عنه شيء.
-  async function startDownload(p, url, msg) {
-    if (LOG_URL) {
-      say(msg, "وافق على مشاركة الموقع في نافذة المتصفّح ليبدأ التحميل…");
-      let coords;
-      try {
-        ({ coords } = await new Promise((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 30000 })));
-      } catch (err) {
-        return say(msg, await locationHelp(err), true);
-      }
-      navigator.sendBeacon(LOG_URL, new URLSearchParams({
-        file: p.file, lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy),
-      }));
-    }
-    const a = el("a");
-    a.href = url;
-    a.click();
-    say(msg, "بدأ التحميل.");
+  // يسجّل اسم الزائر ووقت التحميل واسم الملف والمدينة التقريبية (من عنوان الإنترنت عبر GeoJS).
+  // لا يُسجَّل عنوان الإنترنت نفسه، ولا يؤخّر التسجيلُ التحميلَ أو يمنعه.
+  async function logDownload(p, name) {
+    if (!LOG_URL) return;
+    const place = {};
+    try {
+      const geo = await (await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: AbortSignal.timeout(8000) })).json();
+      place.city = geo.city || geo.region || "";
+      place.country = new Intl.DisplayNames(["ar"], { type: "region" }).of(geo.country_code);
+    } catch { /* تعذّر تحديد المدينة: نسجّل الوقت فقط */ }
+    navigator.sendBeacon(LOG_URL, new URLSearchParams({ file: p.file, name, ...place }));
   }
 
   // بصمة الرقم السري. يقبل الأرقام العربية ٠-٩ كأنها إنجليزية
@@ -407,27 +385,47 @@ const PROGRAMS = [
     return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
-  // خانة الرقم السري وزر التحميل داخل البطاقة
-  function pinForm(p, url) {
+  // نموذج التحميل داخل البطاقة: خانة الاسم (إن كان التسجيل مفعّلاً) وخانة الرقم السري (إن وُجد)
+  function downloadForm(p, url) {
     const form = el("form", "pin");
-    const input = el("input");
-    input.type = "password";
-    input.required = true;
-    input.autocomplete = "off";
-    input.placeholder = "الرقم السري";
-    input.setAttribute("aria-label", `الرقم السري لتحميل ${p.name}`);
+    let name, pin;
+    if (LOG_URL) {
+      const label = el("label", "", "ادخل اسمك اللي سامي يعرفه، للسؤال عن الملاحظات");
+      name = el("input");
+      name.type = "text";
+      name.required = true;
+      name.maxLength = 40;
+      name.autocomplete = "nickname";
+      name.placeholder = "اسمك";
+      label.append(name);
+      form.append(label);
+    }
+    if (p.pinHash) {
+      pin = el("input");
+      pin.type = "password";
+      pin.required = true;
+      pin.autocomplete = "off";
+      pin.placeholder = "الرقم السري";
+      pin.setAttribute("aria-label", `الرقم السري لتحميل ${p.name}`);
+      form.append(pin);
+    }
     const btn = el("button", "btn");
+    btn.setAttribute("aria-label", `تحميل ${p.name}`);
     btn.innerHTML = icon + "<span>تحميل</span>";
     const msg = el("div", "msg");
     msg.setAttribute("role", "status");
-    form.append(input, btn, msg);
+    form.append(btn, msg);
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if ((await hashPin(input.value)) !== p.pinHash) return say(msg, "الرقم السري غير صحيح.", true);
-      btn.disabled = true;
-      await startDownload(p, url, msg);
-      btn.disabled = false;
+      if (name && !name.value.trim()) return say(msg, "اكتب اسمك أولاً.", true);
+      if (pin && (await hashPin(pin.value)) !== p.pinHash) return say(msg, "الرقم السري غير صحيح.", true);
+      const a = el("a");
+      a.href = url;
+      a.click();
+      say(msg, "بدأ التحميل.");
+      if (pin) pin.value = "";
+      if (name) logDownload(p, name.value.trim());
     });
     return form;
   }
@@ -447,21 +445,8 @@ const PROGRAMS = [
 
     const url = `${releases}/latest/download/${encodeURIComponent(p.file)}`;
     let download;
-    if (p.pinHash) {
-      download = pinForm(p, url);
-    } else if (LOG_URL) {
-      download = el("div", "pin");
-      const btn = el("button", "btn");
-      btn.setAttribute("aria-label", `تحميل ${p.name}`);
-      btn.innerHTML = icon + "<span>تحميل</span>";
-      const msg = el("div", "msg");
-      msg.setAttribute("role", "status");
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        await startDownload(p, url, msg);
-        btn.disabled = false;
-      });
-      download.append(btn, msg);
+    if (p.pinHash || LOG_URL) {
+      download = downloadForm(p, url);
     } else {
       download = el("a", "btn");
       download.href = url;
@@ -494,7 +479,7 @@ const PROGRAMS = [
     const foot = el("div", "card-foot");
     foot.append(count);
     if (!p.pinHash) foot.append(el("span", "file", p.file));
-    if (LOG_URL) card.append(el("div", "log-note", "التحميل يتطلّب مشاركة موقعك الدقيق. عند موافقتك في نافذة المتصفّح يُسجَّل موقعك ووقت التحميل واسم الملف لدى صاحب الموقع."));
+    if (LOG_URL) card.append(el("div", "log-note", "عند التحميل يُسجَّل لدى سامي اسمك والوقت واسم الملف ومدينتك التقريبية، وتُعرف المدينة من عنوان الإنترنت عبر خدمة GeoJS."));
     card.append(download, foot);
     grid.append(card);
   }
